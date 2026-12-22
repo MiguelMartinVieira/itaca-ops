@@ -22,9 +22,8 @@ from typing import Protocol
 INTENTS = ("cancel", "reschedule", "payment", "none")
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
-_LINE_BREAKS = re.compile(r"\r\n|[\r\x0b\x0c\x85\u2028\u2029]")
-_FAKE_HEADER = re.compile(r"(?im)^[ \t]*(?:#+[ \t]*)?(chat|system|sessions?|rules?)[ \t]*:")
-_FAKE_TAG = re.compile(r"\[(\s*(?:new|old)\b[^\]\n]*|[^\]\n]*\d{4}-\d{2}-\d{2}[^\]\n]*)\]", re.I)
+_FAKE_HEADER = re.compile(r"(?im)^\s*(chat|system|sessions?|rules?)[ \t]*:")
+_NO_MARKERS = str.maketrans({"#": None, "[": "(", "]": ")"})
 
 
 @dataclass(frozen=True)
@@ -53,10 +52,10 @@ class Model(Protocol):
 
 def sanitize(text: str) -> str:
     """Neutralize anything that looks like the prompt's own delimiters, and indent new lines."""
-    text = _LINE_BREAKS.sub("\n", text)
-    text = _FAKE_HEADER.sub(r"(\1)", text)
-    text = _FAKE_TAG.sub(r"(\1)", text)
-    return text.replace("#", "").replace("\n", "\n    | ")
+    # Characters go first: removing them later could reassemble a header ("C#HAT:").
+    # splitlines() knows every line break Python does, including \x1e and \u2028.
+    text = "\n".join(text.translate(_NO_MARKERS).splitlines())
+    return _FAKE_HEADER.sub(r"(\1)", text).replace("\n", "\n    | ")
 
 
 def build_prompt(chat_id: str, thread: Sequence[dict], new_id: int, session_days: list[str]) -> str:

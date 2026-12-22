@@ -26,6 +26,7 @@ Draft with `propose_message` only if all four hold. Otherwise ask the owner one 
 |---|---|---|
 | `UNCERTAIN` | It may have been delivered | Look in the thread. Never draft it again |
 | `BLOCKED_NEW_MESSAGE` | Approved after the chat moved on | Re-read and propose a new draft, or drop it |
+| `FAILED` | It was approved but never left | Propose it again if it still applies |
 | `EVENT_EXHAUSTED` | Failed three times | Quote the error. It needs a person |
 
 ## Never

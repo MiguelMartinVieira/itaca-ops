@@ -23,7 +23,7 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     UNCERTAIN: frozenset({VERIFIED, FAILED_SAFE}),  # only after looking at the evidence
     VERIFIED: frozenset(),
 }
-SENDABLE = frozenset(s for s, nexts in TRANSITIONS.items() if SENDING in nexts)
+STUCK_AFTER = 900  # seconds in SENDING before we assume the process died
 
 
 class NotSent(Exception):
@@ -66,6 +66,11 @@ def send_once(
             raise ValueError(f"key {key!r} was already used for a different message")
         if not move(con, key, SENDING, now):
             return row["state"], False
+        con.execute(
+            "UPDATE outbox SET after_id = (SELECT COALESCE(MAX(id), 0) FROM messages) "
+            "WHERE idempotency_key = ?",
+            (key,),
+        )
     # The network call happens outside the transaction. If the process dies here the row stays
     # in SENDING, which also blocks a resend and which the audit reports.
     try:
@@ -80,18 +85,30 @@ def send_once(
     return ACCEPTED, True
 
 
-def reconcile(con: sqlite3.Connection, key: str, now: float) -> str:
-    """Settle an UNCERTAIN row by reading the chat, not by sending again."""
-    row = get(con, key)
-    if row["state"] != UNCERTAIN:
-        return row["state"]
-    # The gateway stamps the message when it leaves, slightly before our timeout fires.
-    since = row["updated_ts"] - 300
-    found = con.execute(
-        "SELECT 1 FROM messages WHERE chat_id = ? AND author = 'academy' AND body = ? AND ts >= ?",
-        (row["chat_id"], row["body"], since),
-    ).fetchone()
-    if found:
-        move(con, key, VERIFIED, now)
-        return VERIFIED
-    return UNCERTAIN  # not finding it proves nothing, so a person decides
+def reconcile(con: sqlite3.Connection, key: str, now: float, arrived: bool | None = None) -> str:
+    """Settle an UNCERTAIN row by reading the chat, not by sending again.
+
+    `arrived` is the word of a person who looked, for when the chat alone does not settle it.
+    """
+    with transaction(con):
+        row = get(con, key)
+        if row["state"] == SENDING and now - row["updated_ts"] >= STUCK_AFTER:
+            move(con, key, UNCERTAIN, now, "the process died while sending")
+            row = get(con, key)
+        if row["state"] != UNCERTAIN:
+            return row["state"]
+        if arrived is None:
+            # The same text may have been sent under other keys. Each of those explains one copy.
+            copies, explained = con.execute(
+                "SELECT (SELECT COUNT(*) FROM messages WHERE chat_id = :chat AND body = :body "
+                "AND author = 'academy' AND id > :after), (SELECT COUNT(*) FROM outbox "
+                "WHERE chat_id = :chat AND body = :body AND after_id >= :after "
+                "AND idempotency_key != :key AND state NOT IN ('PENDING', 'FAILED_SAFE'))",
+                {"chat": row["chat_id"], "body": row["body"], "after": row["after_id"], "key": key},
+            ).fetchone()
+            if copies <= explained:
+                return UNCERTAIN  # not finding it proves nothing, so a person decides
+            arrived = True
+        state = VERIFIED if arrived else FAILED_SAFE
+        move(con, key, state, now)
+        return state

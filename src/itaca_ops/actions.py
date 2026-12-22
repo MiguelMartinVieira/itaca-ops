@@ -38,7 +38,11 @@ def needs_reading(author: str, body: str) -> tuple[bool, str]:
     return True, "may contain a request"
 
 
-def decide(con: sqlite3.Connection, chat_id: str, d: Detection, today: str, ref: str) -> Decision:
+def decide(
+    con: sqlite3.Connection, chat_id: str, d: Detection, today: str, ref: str,
+    superseded: bool = False,
+) -> Decision:  # fmt: skip
+    """`superseded` means the family has written again since the message behind this detection."""
     if d.intent == "none" or d.confidence < ASK_FROM:
         return Decision("ignore", d.reason or "nothing to act on")
     if d.intent == "payment":
@@ -63,4 +67,6 @@ def decide(con: sqlite3.Connection, chat_id: str, d: Detection, today: str, ref:
         return Decision("ask", "the class is already in the past", planned[0]["id"])
     if d.confidence < APPLY_FROM:
         return Decision("ask", f"confidence {d.confidence:.2f} < {APPLY_FROM}", planned[0]["id"])
+    if superseded:
+        return Decision("ask", "the family wrote again before this was read", planned[0]["id"])
     return Decision("apply", "one matching class, clear request", planned[0]["id"])

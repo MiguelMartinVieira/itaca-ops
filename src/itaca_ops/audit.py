@@ -15,12 +15,13 @@ CHECKS: dict[str, tuple[str, str]] = {
     "OUTBOX_STUCK": (
         "The process died between sending and recording.",
         f"SELECT idempotency_key AS subject, workflow AS detail FROM outbox "
-        f"WHERE state = '{outbox.SENDING}' AND updated_ts < :now - 900",
+        f"WHERE state = '{outbox.SENDING}' AND updated_ts < :now - {outbox.STUCK_AFTER}",
     ),
     "APPROVAL_STALE": (
-        "A question has waited more than a day for the owner.",
+        "A question has been open for more than a day.",
         f"SELECT 'approval ' || id AS subject, reason AS detail FROM approvals "
-        f"WHERE state = '{approvals.PENDING}' AND updated_ts < :now - 86400",
+        f"WHERE state IN ('{approvals.PENDING}', '{approvals.RUNNING}', '{approvals.FAILED}') "
+        "AND updated_ts < :now - 86400",
     ),
     "APPROVAL_BLOCKED": (
         "Approved too late: the conversation had moved on.",

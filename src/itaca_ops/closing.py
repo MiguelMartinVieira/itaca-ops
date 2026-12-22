@@ -25,8 +25,8 @@ def build(con: sqlite3.Connection) -> list[dict]:
         ]
         due = sum(r["amount"] - r["paid"] for r in lines)
         open_question = con.execute(
-            "SELECT id, reason FROM approvals WHERE chat_id = ? AND state IN (?, ?, ?)",
-            (a["family_chat"], approvals.PENDING, approvals.BLOCKED, approvals.UNCERTAIN),
+            "SELECT id, reason FROM approvals WHERE chat_id = ? AND state NOT IN (?, ?)",
+            (a["family_chat"], *sorted(approvals.CLOSED)),
         ).fetchone()
         if not due:
             status, why = SETTLED, "nothing owed"
@@ -35,10 +35,15 @@ def build(con: sqlite3.Connection) -> list[dict]:
         else:
             status, why = READY, f"{len(lines)} class{'es' if len(lines) != 1 else ''} recorded"
         items.append(
-            {"student": a["student"], "tutor": a["tutor"], "subject": a["subject"],
+            {"id": a["id"], "student": a["student"], "tutor": a["tutor"], "subject": a["subject"],
              "chat": a["family_chat"], "due": due, "status": status, "why": why, "lines": lines}
         )  # fmt: skip
     return items
+
+
+def key(day: str, item: dict) -> str:
+    """One message per assignment and week. Names repeat, ids do not."""
+    return f"closing:{day}:{item['id']}"
 
 
 def send(
@@ -49,8 +54,7 @@ def send(
     for item in build(con):
         if item["status"] != READY:
             continue
-        key = f"closing:{day}:{item['student']}"
-        previous = outbox.get(con, key)
+        previous = outbox.get(con, key(day, item))
         body = (
             previous["body"]  # what we told them stands, even if the numbers moved since
             if previous
@@ -58,7 +62,8 @@ def send(
             f"{euros(item['due'])}, payable to {item['tutor']}."
         )
         state, sent = outbox.send_once(
-            con, transport, key=key, workflow="closing", chat_id=item["chat"], body=body, now=now
-        )
+            con, transport, key=key(day, item), workflow="closing", chat_id=item["chat"],
+            body=body, now=now,
+        )  # fmt: skip
         results.append((item["student"], state, sent))
     return results

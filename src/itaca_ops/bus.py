@@ -21,6 +21,7 @@ SOURCES = frozenset({"chat", "form", "system"})
 MAX_ATTEMPTS = 3
 MAX_KEY_LEN = 256
 MAX_PAYLOAD_BYTES = 64 * 1024
+MAX_BODY_CHARS = 8_000
 
 
 class ConsumerBusy(Exception):
@@ -37,9 +38,9 @@ def dedupe_key(source: str, event_type: str, ref: str) -> str:
         return text.strip().replace("%", "%25").replace(":", "%3A")
 
     key = f"{esc(source)}:{esc(event_type)}:{esc(str(ref))}"
-    if len(key) > MAX_KEY_LEN:  # keep it readable, stay unique
-        digest = hashlib.sha256(key.encode()).hexdigest()[:16]
-        key = f"{key[: MAX_KEY_LEN - 17]}:{digest}"
+    if len(key) > MAX_KEY_LEN:  # "%#" never comes out of esc(), so no short key can match
+        digest = hashlib.sha256(key.encode()).hexdigest()[:32]
+        key = f"{key[: MAX_KEY_LEN - 34]}%#{digest}"
     return key
 
 
@@ -59,8 +60,14 @@ def publish(
 
 
 def publish_message(con: sqlite3.Connection, row: sqlite3.Row | dict, now: float) -> bool:
-    """Single place where a chat message becomes an event, shared by push and sweep."""
+    """Single place where a chat message becomes an event, shared by push and sweep.
+
+    A huge message is trimmed in the event, or it would stop the sweep for everyone behind it.
+    The full text stays in `messages`, which is what the model reads.
+    """
     m = dict(row)
+    if len(m["body"]) > MAX_BODY_CHARS:
+        m["body"] = m["body"][:MAX_BODY_CHARS] + " [trimmed]"
     return publish(con, "chat", "message", f"{m['chat_id']}/{m['id']}", m, now)
 
 
@@ -101,14 +108,14 @@ def drain(
         except Exception as exc:  # noqa: BLE001 - recorded, retried, then surfaced by the audit
             con.execute(
                 "UPDATE inbox_events SET state = 'ERROR', attempts = attempts + 1, "
-                "last_error = ? WHERE id = ?",
+                "last_error = ? WHERE id = ? AND state != 'DONE'",  # another worker may have won
                 (f"{type(exc).__name__}: {exc}", row["id"]),
             )
             stats["failed"] += 1
         else:
             con.execute(
                 "UPDATE inbox_events SET state = 'DONE', attempts = attempts + 1, "
-                "last_error = NULL WHERE id = ?",
+                "last_error = NULL WHERE id = ? AND state != 'DONE'",
                 (row["id"],),
             )
             stats["done"] += 1

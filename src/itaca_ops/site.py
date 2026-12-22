@@ -52,7 +52,7 @@ def render_closing(sim: Simulation, day: str) -> str:
     total = {s: sum(i["due"] for i in sim.batch if i["status"] == s) for s in ("READY", "HELD")}
     rows = []
     for item in sim.batch:
-        row = outbox.get(sim.con, f"closing:{day}:{item['student']}")
+        row = outbox.get(sim.con, closing.key(day, item))
         classes = "<br>".join(
             f"{line['day']}: {euros(line['amount'])}"
             + (f", {euros(line['paid'])} already paid" if line["paid"] else "")

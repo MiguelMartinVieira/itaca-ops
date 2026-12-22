@@ -33,20 +33,20 @@ def create(con: sqlite3.Connection, clock: Callable[[], float] = time.time) -> F
         """Everything waiting for the owner, oldest first."""
         rows = con.execute(
             "SELECT id, kind, chat_id, payload, reason, state FROM approvals "
-            "WHERE state IN (?, ?, ?) ORDER BY id",
-            (approvals.PENDING, approvals.BLOCKED, approvals.UNCERTAIN),
+            "WHERE state NOT IN (?, ?) ORDER BY id",
+            sorted(approvals.CLOSED),
         ).fetchall()
         return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]
 
     @server.tool()
-    def get_balance(person: str) -> dict:
-        """What a student or tutor still owes, in cents, debt by debt."""
+    def get_balance(chat_id: str) -> dict:
+        """What a family or tutor still owes, in cents, debt by debt."""
         rows = con.execute(
             "SELECT s.day, o.kind, o.creditor, o.amount, o.paid FROM obligations o "
             "JOIN sessions s ON s.id = o.session_id WHERE o.debtor = ? ORDER BY s.day",
-            (person,),
+            (chat_id,),
         ).fetchall()
-        return {"owed": ledger.owed(con, person), "debts": [dict(r) for r in rows]}
+        return {"owed": ledger.owed(con, chat_id), "debts": [dict(r) for r in rows]}
 
     @server.tool()
     def run_audit() -> list[dict]:

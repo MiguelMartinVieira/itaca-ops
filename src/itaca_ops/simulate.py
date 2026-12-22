@@ -17,7 +17,7 @@ from .classifier import Cascade, RuleModel
 from .pipeline import Pipeline, euros
 
 TABLES = ("inbox_events", "sessions", "approvals", "outbox", "obligations", "postings")
-HIDDEN = {"payload", "seen_hash", "seen_id", "updated_ts", "created_ts", "ts", "created"}
+HIDDEN = {"payload", "seen_hash", "seen_id", "updated_ts", "created_ts", "ts", "after_id"}
 
 # student, tutor, subject, family rate, tutor rate (cents per hour)
 PEOPLE = [
@@ -308,7 +308,7 @@ class Simulation:
             self.findings = audit.run(self.con, self.pipe.now)
             for f in self.findings:
                 note(f"{f['code']}: {f['subject']} ({f['detail']})")
-            key = "closing:2026-11-14:Nora"
+            key = closing.key("2026-11-14", next(i for i in self.batch if i["student"] == "Nora"))
             note(f"reconcile {key}: {outbox.reconcile(self.con, key, self.pipe.now)}")
             note(f"ledger drift: {ledger.trial_balance(self.con)} cents")
 

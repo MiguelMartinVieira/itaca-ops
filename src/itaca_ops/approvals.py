@@ -18,21 +18,28 @@ PENDING, RUNNING, DONE = "PENDING", "RUNNING", "DONE"
 BLOCKED, DISCARDED, FAILED, UNCERTAIN = "BLOCKED_NEW_MESSAGE", "DISCARDED", "FAILED", "UNCERTAIN"
 KINDS = frozenset({"send_draft", "confirm_payment"})
 OWNERS = frozenset({"miguel", "partner"})
+CLOSED = frozenset({DONE, DISCARDED})
+OUTCOMES = {outbox.ACCEPTED: DONE, outbox.VERIFIED: DONE, outbox.FAILED_SAFE: FAILED}
 
 
-def _last_seen(con: sqlite3.Connection, chat_id: str) -> tuple[int, str]:
+def _last_seen(con: sqlite3.Connection, chat_id: str, up_to: int | None = None) -> tuple[int, str]:
     row = con.execute(
-        "SELECT id, chat_id, author, body, ts FROM messages WHERE chat_id = ? "
-        "ORDER BY id DESC LIMIT 1",
-        (chat_id,),
+        "SELECT id, chat_id, author, body, ts FROM messages WHERE chat_id = :chat "
+        "AND (:up_to IS NULL OR id <= :up_to) ORDER BY id DESC LIMIT 1",
+        {"chat": chat_id, "up_to": up_to},
     ).fetchone()
     raw = json.dumps(tuple(row) if row else None, ensure_ascii=False)
     return (row["id"] if row else 0), hashlib.sha256(raw.encode()).hexdigest()
 
 
 def request(
-    con: sqlite3.Connection, kind: str, chat_id: str, payload: dict, reason: str, now: float
-) -> int:
+    con: sqlite3.Connection, kind: str, chat_id: str, payload: dict, reason: str, now: float,
+    read_up_to: int | None = None,
+) -> int:  # fmt: skip
+    """Ask the owner. `read_up_to` is the last message the asker read, by default the newest.
+
+    If something newer is already in the chat, the approval is born stale and will be blocked.
+    """
     if kind not in KINDS:
         raise ValueError(f"unknown approval kind: {kind!r}")
     if kind == "send_draft" and not str(payload.get("body") or "").strip():
@@ -41,7 +48,7 @@ def request(
         amount = payload.get("amount")
         if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
             raise ValueError("confirm_payment needs a positive amount in cents")
-    seen_id, seen_hash = _last_seen(con, chat_id)
+    seen_id, seen_hash = _last_seen(con, chat_id, read_up_to)
     cur = con.execute(
         "INSERT INTO approvals (kind, chat_id, payload, reason, seen_id, seen_hash, updated_ts) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -97,5 +104,31 @@ def approve(
         con, transport, key=f"approval:{approval_id}", workflow="approvals",
         chat_id=row["chat_id"], body=payload["body"], now=now,
     )  # fmt: skip
-    outcome = {outbox.ACCEPTED: DONE, outbox.FAILED_SAFE: FAILED}.get(state, UNCERTAIN)
-    return _set(con, approval_id, outcome, now)
+    return _set(con, approval_id, OUTCOMES.get(state, UNCERTAIN), now)
+
+
+def settle(
+    con: sqlite3.Connection, approval_id: int, by: str, now: float, arrived: bool | None = None
+) -> str:
+    """Close an approval whose send timed out or died midway. It never sends anything.
+
+    The chat is the evidence. If it is not enough, the owner says whether the message `arrived`.
+    """
+    if by not in OWNERS:
+        raise PermissionError(f"{by!r} cannot decide approvals")
+    with transaction(con):
+        row = con.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"no approval {approval_id}")
+        if row["state"] not in (RUNNING, UNCERTAIN):
+            return row["state"]
+        key = f"approval:{approval_id}"
+        if outbox.get(con, key):
+            state = outbox.reconcile(con, key, now, arrived)
+        elif now - row["updated_ts"] >= outbox.STUCK_AFTER:
+            state = outbox.FAILED_SAFE  # died before reaching the outbox: nothing left
+        else:
+            return row["state"]
+        if state == outbox.SENDING:
+            return row["state"]  # still in flight
+        return _set(con, approval_id, OUTCOMES.get(state, UNCERTAIN), now)
