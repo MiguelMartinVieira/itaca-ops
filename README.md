@@ -1,7 +1,5 @@
 # itaca-ops
 
-[![CI](https://github.com/MiguelMartinVieira/itaca-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/MiguelMartinVieira/itaca-ops/actions/workflows/ci.yml)
-
 I run a tutoring academy in Madrid, [Academia Ítaca](https://itacacademia.com), and agents do most of the daily work: they read the family chats, cancel classes, chase payments, prepare the weekly billing and ask me when they are not sure.
 
 Models understand "Leo has a fever" well enough. Most of the engineering went into what surrounds them: events that arrive twice, sends that time out, approvals that go stale, messages that try to give orders. This repo is a small, readable version of that layer.
