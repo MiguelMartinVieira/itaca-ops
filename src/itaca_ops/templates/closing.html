@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saturday closing sheet</title>
+<style>
+/*BASE*/
+.top{display:flex;flex-wrap:wrap;gap:24px 60px;justify-content:space-between;align-items:end;border-bottom:3px solid var(--ink);padding-bottom:24px}
+.sum{display:flex;gap:40px}.sum b{display:block;font:600 40px/1.1 Fraunces,Georgia,serif}
+td{padding-block:20px}td strong{font:600 24px/1.2 Fraunces,Georgia,serif}.st{color:var(--ok)}.held .st,.held strong,.sum .h{color:var(--warn)}
+@media(max-width:820px){thead{display:none}tr{display:grid;gap:6px;padding:20px 0;border-bottom:1px solid var(--line)}td{border:0;padding:0}}
+@media print{.back{display:none}}
+</style>
+</head>
+<body>
+<main class="band"><div class="in">
+<p class="back" style="margin-bottom:24px"><a href="index.html">Back to the replay</a></p>
+<div class="top"><div><h1>Saturday closing, 14 November 2026</h1>
+<p class="soft" style="margin-top:12px">What each family owes, why, and the exact words it will read. Synthetic data.</p></div>
+<div class="sum"><div><b>{{ready}}</b>ready to send</div><div><b class="h">{{held}}</b>held for the owner</div></div></div>
+<table><thead><tr><th>Student</th><th>Classes</th><th>Owed</th><th>Status</th><th>Message</th></tr></thead><tbody>
+{{rows}}
+</tbody></table>
+</div></main>
+</body>
+</html>

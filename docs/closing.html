@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saturday closing sheet</title>
+<style>
+@font-face{font-family:Fraunces;src:url(fonts/fraunces.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:light dark;
+--paper:light-dark(#fff,#0e0e0e);--panel:light-dark(#fff,#161616);--ink:light-dark(#0e0e0e,#f5f5f5);
+--soft:light-dark(#474747,#c8c8c8);--faint:light-dark(#666,#9a9a9a);--line:light-dark(#d8d8d8,#333);
+--light:light-dark(#f4f4f4,#1f1f1f);--ok:light-dark(#15803d,#4ade80);--ask:light-dark(#6d28d9,#a78bfa);
+--warn:light-dark(#92400e,#fbbf24);--bad:light-dark(#c81e1e,#f87171)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:22px}
+p{margin:0;max-width:68ch}.soft{color:var(--soft)}a{color:inherit;text-underline-offset:3px}
+code{font:13px/1.5 ui-monospace,Menlo,monospace}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:14px;color:var(--faint)}
+:focus-visible{outline:3px solid var(--ask);outline-offset:2px}
+
+.top{display:flex;flex-wrap:wrap;gap:24px 60px;justify-content:space-between;align-items:end;border-bottom:3px solid var(--ink);padding-bottom:24px}
+.sum{display:flex;gap:40px}.sum b{display:block;font:600 40px/1.1 Fraunces,Georgia,serif}
+td{padding-block:20px}td strong{font:600 24px/1.2 Fraunces,Georgia,serif}.st{color:var(--ok)}.held .st,.held strong,.sum .h{color:var(--warn)}
+@media(max-width:820px){thead{display:none}tr{display:grid;gap:6px;padding:20px 0;border-bottom:1px solid var(--line)}td{border:0;padding:0}}
+@media print{.back{display:none}}
+</style>
+</head>
+<body>
+<main class="band"><div class="in">
+<p class="back" style="margin-bottom:24px"><a href="index.html">Back to the replay</a></p>
+<div class="top"><div><h1>Saturday closing, 14 November 2026</h1>
+<p class="soft" style="margin-top:12px">What each family owes, why, and the exact words it will read. Synthetic data.</p></div>
+<div class="sum"><div><b>€140.00</b>ready to send</div><div><b class="h">€34.00</b>held for the owner</div></div></div>
+<table><thead><tr><th>Student</th><th>Classes</th><th>Owed</th><th>Status</th><th>Message</th></tr></thead><tbody>
+<tr class='ready'><td><h3>Hugo</h3>maths with Diego</td><td>2026-11-09: €32.00, €32.00 already paid<br>2026-11-11: €48.00, €18.00 already paid</td><td><strong>€30.00</strong></td><td><b class='st'>Ready</b><br>2 classes recorded</td><td>Hi! This week&#x27;s maths for Hugo comes to €30.00, payable to Diego.</td></tr>
+<tr class='ready'><td><h3>Leo</h3>maths with Carla</td><td>2026-11-10: €30.00</td><td><strong>€30.00</strong></td><td><b class='st'>Ready</b><br>1 class recorded</td><td>Hi! This week&#x27;s maths for Leo comes to €30.00, payable to Carla.</td></tr>
+<tr class='ready'><td><h3>Nora</h3>physics with Diego</td><td>2026-11-10: €48.00<br>2026-11-13: €32.00</td><td><strong>€80.00</strong></td><td><b class='st'>Ready</b><br>2 classes recorded</td><td>Hi! This week&#x27;s physics for Nora comes to €80.00, payable to Diego.</td></tr>
+<tr class='held'><td><h3>Vera</h3>chemistry with Irene</td><td>2026-11-11: €34.00</td><td><strong>€34.00</strong></td><td><b class='st'>Held</b><br>question #2: confidence 0.70 &lt; 0.85</td><td>Not written while it is held.</td></tr>
+</tbody></table>
+</div></main>
+</body>
+</html>
