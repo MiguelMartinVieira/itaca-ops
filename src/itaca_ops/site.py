@@ -1,4 +1,4 @@
-"""Build docs/ from a fresh run. Nothing on the page is typed in by hand except the prose."""
+"""Build docs/ from a fresh run and the saved eval answers."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import json
 from html import escape
 from pathlib import Path
 
-from . import closing, outbox
+from . import closing, evals, outbox
+from .classifier import RuleModel
 from .pipeline import euros
 from .simulate import Simulation
 
@@ -24,9 +25,24 @@ PRODUCTION = {
 }
 
 
-def _data(sim: Simulation, evals: dict) -> str:
+def eval_table() -> dict:
+    """The baseline is scored now. LLM rows are graded now, from answers saved in the repo."""
+    cases = evals.load(evals.DIR / "cases.jsonl")
+    runs = [{"model": "Keyword baseline", "answers": evals.answers(RuleModel(), cases)}]
+    runs += [json.loads(p.read_text()) for p in sorted((evals.DIR / "results").glob("*.json"))]
+    rows = []
+    for run in runs:
+        r = evals.grade(run["answers"], cases)
+        rows.append(
+            {"name": run["model"], "correct": r["correct"], "total": r["total"],
+             "unsafe": len(r["unsafe"])}
+        )  # fmt: skip
+    return {"date": runs[-1].get("date", ""), "models": rows}
+
+
+def _data(sim: Simulation, table: dict) -> str:
     raw = json.dumps(
-        {"steps": sim.steps, "evals": evals, "production": PRODUCTION}, ensure_ascii=False
+        {"steps": sim.steps, "evals": table, "production": PRODUCTION}, ensure_ascii=False
     )
     return raw.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
@@ -63,10 +79,10 @@ def render_closing(sim: Simulation, day: str) -> str:
 
 def build(out: Path) -> list[Path]:
     sim = Simulation().run()
-    evals = json.loads((TEMPLATES / "eval_results.json").read_text())
+    table = eval_table()
     index = (TEMPLATES / "index.html").read_text()
     index = index.replace("/*BASE*/", (TEMPLATES / "base.css").read_text())
-    index = index.replace("/*DATA*/", _data(sim, evals))
+    index = index.replace("/*DATA*/", _data(sim, table))
     out.mkdir(parents=True, exist_ok=True)
     pages = {"index.html": index, "closing.html": render_closing(sim, "2026-11-14")}
     for name, html in pages.items():

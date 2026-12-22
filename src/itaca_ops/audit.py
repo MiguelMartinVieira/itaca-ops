@@ -1,4 +1,4 @@
-"""Nightly audit, layer one: invariants in SQL. No model, no cost, no opinion."""
+"""Nightly audit: invariants checked in SQL, without a model."""
 
 from __future__ import annotations
 

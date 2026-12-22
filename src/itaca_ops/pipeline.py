@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from . import actions, approvals, ledger, outbox
 from .bus import ConsumerBusy
 from .classifier import Cascade, ModelsUnavailable, build_prompt
+
+
+def spoken(day: str) -> str:
+    d = date.fromisoformat(day)
+    return f"{d:%A} {d.day} {d:%B}"
 
 
 def euros(cents: int) -> str:
@@ -85,7 +90,8 @@ class Pipeline:
         state, sent = outbox.send_once(
             self.con, self.transport, key=f"cancel:{session_id}:{ref}", workflow="cancellations",
             chat_id=a["tutor_chat"], now=self.now,
-            body=f"{a['student']} can't make the {a['subject']} class on {day}. It's cancelled.",
+            body=f"{a['student']} can't make the {a['subject']} class on {spoken(day)}. "
+            "It's cancelled.",
         )  # fmt: skip
         self.note(f"tutor notice: {state}{'' if sent else ' (not sent again)'}")
 
@@ -93,9 +99,13 @@ class Pipeline:
         if found.intent == "payment" and found.amount:
             kind, payload = "confirm_payment", {"debtor": a["student"], "amount": found.amount}
             chat = m["chat_id"]
-        elif found.intent == "reschedule":
+        elif found.intent == "payment":
             kind, chat = "send_draft", m["chat_id"]
-            payload = {"body": f"Done, I'll check {found.new_day} with {a['tutor']} right away."}
+            payload = {"body": "Thanks! How much did you send?"}
+        elif found.intent == "reschedule":
+            when = spoken(found.new_day) if found.new_day else "another day"
+            kind, chat = "send_draft", m["chat_id"]
+            payload = {"body": f"Got it, I'll check {when} with {a['tutor']}."}
         else:
             kind, chat = "send_draft", m["chat_id"]
             payload = {"body": "Just to be sure: which class do you mean?"}

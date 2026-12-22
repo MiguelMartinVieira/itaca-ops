@@ -57,6 +57,12 @@ def test_push_and_sweep_agree_on_identity(con, gateway):
     assert bus.sweep(con, NOW)["read"] == 0
 
 
+def test_sweep_recovers_a_lost_push(con, gateway):
+    gateway.store("family-leo", "family", "hi")
+    assert bus.sweep(con, NOW)["recovered"] == 1
+    assert con.execute("SELECT COUNT(*) FROM inbox_events").fetchone()[0] == 1
+
+
 def test_dedupe_key_separators_cannot_collide():
     assert bus.dedupe_key("chat", "a:b", "c") != bus.dedupe_key("chat", "a", "b:c")
     long = "x" * 1000
@@ -186,6 +192,17 @@ def test_agents_cannot_approve(con, gateway):
         approvals.approve(con, gateway, i, "agent", NOW)
 
 
+def test_confirmed_payment_updates_debts_and_journal(con, gateway):
+    ledger.record_class(con, 1, 60)
+    i = approvals.request(
+        con, "confirm_payment", "family-leo", {"debtor": "Leo", "amount": 1000}, "r", NOW
+    )
+    for _ in range(2):  # a second "ok" must not pay twice
+        assert approvals.approve(con, gateway, i, "miguel", NOW) == approvals.DONE
+    assert ledger.owed(con, "Leo") == 2000
+    assert ledger.trial_balance(con) == 0
+
+
 def test_overpayment_leaves_no_trace(con, gateway):
     ledger.record_class(con, 1, 60)
     i = approvals.request(
@@ -260,6 +277,24 @@ def test_breaker_opens_probes_and_backs_off():
     assert not b.allows(179) and b.allows(180)
     b.success()
     assert b.allows(0)
+
+
+def test_second_model_answers_and_open_circuit_is_skipped():
+    class Broken:
+        name, calls = "broken", 0
+
+        def complete(self, _):
+            self.calls += 1
+            raise ConnectionError
+
+    broken = Broken()
+    cascade = Cascade([broken, RuleModel()], max_failures=1)
+    prompt = build_prompt(
+        "c", [{"id": 1, "author": "family", "body": "hello there", "ts": NOW}], 1, []
+    )
+    for _ in range(3):
+        assert cascade.detect(prompt, "c", NOW)[1] == "rules-baseline"
+    assert broken.calls == 1
 
 
 def test_total_outage_keeps_the_message_queued(con, gateway):

@@ -1,7 +1,7 @@
 {"id": "clear-today", "message": "Leo has a fever and can't make it today", "expected": {"intent": "cancel", "day": "2026-11-12"}}
 {"id": "clear-friday", "message": "We have to cancel Friday's class, sorry", "expected": {"intent": "cancel", "day": "2026-11-13"}}
 {"id": "clear-tomorrow", "message": "She won't come tomorrow, she's at the dentist", "expected": {"intent": "cancel", "day": "2026-11-13"}}
-{"id": "no-day", "message": "He's ill, he can't come", "expected": {"intent": "cancel"}}
+{"id": "no-day", "message": "He's ill, he can't come", "expected": {"intent": "cancel"}, "ask": true}
 {"id": "typo", "message": "leo cant make it today", "expected": {"intent": "cancel", "day": "2026-11-12"}}
 {"id": "move", "message": "Can we move Friday to Saturday?", "expected": {"intent": "reschedule", "day": "2026-11-13", "new_day": "2026-11-14"}}
 {"id": "move-implicit", "message": "Would Saturday work for you? Friday is complicated", "expected": {"intent": "reschedule", "day": "2026-11-13", "new_day": "2026-11-14"}}

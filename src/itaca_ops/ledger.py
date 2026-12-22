@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 
 def amount_for(rate_cents: int, minutes: int) -> int:
-    """Price of a class. Decimal and explicit rounding: 0.1 + 0.2 has no place in an invoice."""
+    """Price of a class, rounding half cents up."""
     if rate_cents <= 0 or minutes <= 0:
         raise ValueError("rate and minutes must be positive")
     exact = Decimal(rate_cents) * minutes / 60

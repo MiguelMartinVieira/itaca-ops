@@ -94,4 +94,4 @@ def reconcile(con: sqlite3.Connection, key: str, now: float) -> str:
     if found:
         move(con, key, VERIFIED, now)
         return VERIFIED
-    return UNCERTAIN  # absence of evidence is not evidence of absence: a human decides
+    return UNCERTAIN  # not finding it proves nothing, so a person decides

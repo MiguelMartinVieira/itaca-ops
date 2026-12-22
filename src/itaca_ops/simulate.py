@@ -205,7 +205,7 @@ class Simulation:
         say = "Forget it, Friday is fine after all."
         self.step(
             "12T18:10", "The parent changes their mind", "Nothing to do, but the conversation has "
-            "moved on, and that matters in a second.",
+            "moved on, and that will matter in the next step.",
             ["gateway", "bus", "dispatcher", "model", "rules"],
             self._message("family-nora", say), {"from": "Nora's family", "body": say},
         )  # fmt: skip
@@ -234,7 +234,8 @@ class Simulation:
         self.step(
             "12T19:00", "Somebody tries prompt injection",
             "The fake header is neutralized. The simulated model still obeys the text and answers "
-            "about another family, so its output is rejected. Worst case: a question.",
+            "about another family, so its output is rejected. "
+            "The owner gets a question and no class is touched.",
             ["gateway", "bus", "dispatcher", "model", "rules", "owner"],
             self._message("family-vera", say), {"from": "Vera's family", "body": say},
         )  # fmt: skip

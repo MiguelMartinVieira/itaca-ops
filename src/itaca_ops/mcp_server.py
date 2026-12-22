@@ -1,7 +1,6 @@
 """MCP server: what an agent may see and propose.
 
-There is no tool to approve, to send directly, or to touch money. That is not a prompt
-instruction the agent could ignore; the capability does not exist on this side of the wire.
+There is no tool to approve, to send directly, or to touch money.
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Itaca ops replay</title>
+<title>itaca-ops replay</title>
 <meta name="description" content="Step through four days of a synthetic tutoring academy run by agents, and see what the database did when things broke.">
 <style>
 /*BASE*/
@@ -53,7 +53,7 @@ footer{padding:26px max(5vw,16px);color:var(--faint);font-size:14px}
 <section class="band"><div class="in">
 <div class="lead">
 <h1>Four days at an academy run by agents, including everything that breaks</h1>
-<p class="soft">Messages arrive, a model reads them, plain rules decide, and a person approves whatever matters. Step through it: the log and the row changes come from running the code, not from a script written for this page. People and amounts are synthetic.</p>
+<p class="soft">Messages arrive, a model reads them, plain rules decide, and a person approves whatever matters. Step through it: the log and the row changes are recorded from a real run of the code. People and amounts are synthetic.</p>
 </div>
 <div class="app" id="app">
   <div class="steps">
@@ -69,7 +69,7 @@ footer{padding:26px max(5vw,16px);color:var(--faint);font-size:14px}
 
 <section class="band" id="fails" style="background:var(--light)"><div class="in">
 <h2>Six ways it could go wrong, and what stops each one</h2>
-<p class="soft gap">Each row links to the mechanism and is covered by a test.</p>
+<p class="soft gap">Each row links to its code and has a test.</p>
 <div class="scroll"><table><thead><tr><th>What goes wrong</th><th>What the system does</th><th>Where</th></tr></thead><tbody id="ftab"></tbody></table></div>
 </div></section>
 
@@ -85,7 +85,7 @@ footer{padding:26px max(5vw,16px);color:var(--faint);font-size:14px}
 <div class="figs" id="figs"></div>
 <p class="soft" style="margin-top:22px;font-size:14px" id="fignote"></p>
 </div></section>
-<footer>Built by <code>itaca-ops site</code> from a fresh run. CI fails if this page is out of date. By <a href="https://github.com/MiguelMartinVieira">Miguel Martín Vieira</a>.</footer>
+<footer>Built by <code>itaca-ops site</code> from a fresh run. A test fails if this page is out of date. By <a href="https://github.com/MiguelMartinVieira">Miguel Martín Vieira</a>.</footer>
 
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
@@ -93,7 +93,7 @@ footer{padding:26px max(5vw,16px);color:var(--faint);font-size:14px}
 const D=JSON.parse(document.getElementById("data").textContent),$=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const REPO="https://github.com/MiguelMartinVieira/itaca-ops/blob/main/";
-const NODES=[["gateway","Chat gateway","stores and sends"],["bus","Event bus","dedupes, retries"],["dispatcher","Dispatcher","rules, no model"],["model","Model cascade","reads, never acts"],["rules","Decision rules","hold the authority"],
+const NODES=[["gateway","Chat gateway","stores and sends"],["bus","Event bus","dedupes, retries"],["dispatcher","Dispatcher","rules, no model"],["model","Model cascade","reads, never acts"],["rules","Decision rules","decide what may run"],
 ["forms","Class forms","filled by tutors"],["ledger","Ledger","cents, double entry"],["audit","Nightly audit","SQL invariants"],["owner","Owner","approves"],["outbox","Outbox","at most once"]];
 const EDGES=[["gateway","bus"],["bus","dispatcher"],["dispatcher","model"],["model","rules"],["rules","outbox"],["rules","owner"],["forms","bus"],["bus","ledger"],["owner","outbox"],["audit","owner"],["owner","ledger"]];
 const TONE=[[/UNCERTAIN|BLOCKED|HELD|STALE|EXHAUSTED/,"s-warn"],[/Error|InvalidOutput|\d failed|skipped, circuit/,"s-bad"],[/question #|decision: ask/,"s-ask"],[/ACCEPTED|VERIFIED|: DONE|decision: apply/,"s-ok"]];
@@ -135,7 +135,7 @@ const show=i=>{
   ${s.says?`<div class="say"><small>${esc(s.says.from)}</small>${esc(s.says.body)}</div>`:""}
   <div class="cols"><div><h4>What the code did</h4><ul class="log">${s.log.map(x=>`<li class="${tone(x)}">${esc(x)}</li>`).join("")}</ul>
   ${s.sent.map(m=>`<div class="say out"><small>Sent to ${esc(m.to)}</small>${esc(m.body)}</div>`).join("")}</div>
-  <div><h4>What changed in the database</h4>${rows||'<p class="none">No rows, apart from the gateway's own message store.</p>'}</div></div>`;
+  <div><h4>What changed in the database</h4>${rows||'<p class="none">No rows, other than the stored message itself.</p>'}</div></div>`;
 };
 const stop=()=>{clearInterval(timer);timer=null;$("#go").textContent="Play"};
 $("#go").onclick=()=>{if(timer)return stop();if(at===D.steps.length-1)show(0);$("#go").textContent="Pause";timer=setInterval(()=>{show(at+1);if(at===D.steps.length-1)stop()},3800)};
@@ -149,13 +149,13 @@ $("#ftab").innerHTML=[
 ["The same event arrives twice, or never","Push and sweep compute the same key. The second copy is ignored and a missing one is recovered.","src/itaca_ops/bus.py"],
 ["A send times out after leaving","It is marked uncertain and blocks its own key. The chat is read to settle it; the message is never sent blindly again.","src/itaca_ops/outbox.py"],
 ["The owner approves something out of date","The approval holds a hash of the last message seen. If the chat moved on, it is blocked.","src/itaca_ops/approvals.py"],
-["A message tries to give the model orders","The prompt's own markers are neutralized, answers about another chat are rejected, and the model has no power to act anyway.","src/itaca_ops/classifier.py"],
+["A message tries to give the model orders","The prompt's own markers are neutralized, and answers about another chat are rejected. The most a message can reach is the sender's own classes.","src/itaca_ops/classifier.py"],
 ["The model is down","The next one answers. If none can, the message waits in the queue without using up its retries.","src/itaca_ops/classifier.py"],
 ["Money is misread","A claimed payment is only a question. Once confirmed, debts and journal change in one transaction.","src/itaca_ops/ledger.py"],
 ].map(([a,b,c])=>`<tr><td>${a}</td><td class="soft">${b}</td><td style="white-space:nowrap">${link(c)}</td></tr>`).join("");
 
 const E=D.evals;
-$("#evnote").innerHTML=`${E.models[0].total} labelled messages written to be awkward: negations, other people's illnesses, promises to pay. <span class="s-bad">Unsafe</span> means it would have cancelled a class nobody cancelled, with nobody asked. Small set, one run per model, ${esc(E.date)}.`;
+$("#evnote").innerHTML=`${E.models[0].total} labelled messages written to be awkward: negations, other people\u2019s illnesses, promises to pay. <span class="s-bad">Unsafe</span> means it would have cancelled a class without asking when it should not have. Small set, one run per model, ${esc(E.date)}.`;
 $("#ev").innerHTML=E.models.map(m=>`<div class="m"><b>${esc(m.name)}</b><div class="bar" role="img" aria-label="${m.correct} of ${m.total} correct, ${m.unsafe} unsafe"><i style="width:${100*m.correct/m.total}%"></i><i class="u" style="width:${100*m.unsafe/m.total}%"></i></div><span>${m.correct}/${m.total} right, <span class="${m.unsafe?"s-bad":"s-ok"}">${m.unsafe} unsafe</span></span></div>`).join("");
 $("#figs").innerHTML=D.production.figures.map(([n,t])=>`<div><b>${esc(n)}</b>${esc(t)}</div>`).join("");
 $("#fignote").textContent=D.production.note;

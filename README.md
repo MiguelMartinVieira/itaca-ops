@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/MiguelMartinVieira/itaca-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/MiguelMartinVieira/itaca-ops/actions/workflows/ci.yml)
 
-I run a tutoring academy in Madrid, [Academia Ítaca](https://itacacademia.com), and agents do most of the daily work: they read the family chats, cancel classes, chase payments, close the week and ask me when they are not sure.
+I run a tutoring academy in Madrid, [Academia Ítaca](https://itacacademia.com), and agents do most of the daily work: they read the family chats, cancel classes, chase payments, prepare the weekly billing and ask me when they are not sure.
 
-Getting a model to understand "Leo has a fever" was the easy part. The hard part was everything around it: events that arrive twice, sends that time out, approvals that go stale, messages that try to give orders. This repo is that part, rewritten small enough to read in one sitting.
+Models understand "Leo has a fever" well enough. Most of the engineering went into what surrounds them: events that arrive twice, sends that time out, approvals that go stale, messages that try to give orders. This repo is a small, readable version of that layer.
 
 **[Open the interactive replay](https://miguelmartinvieira.github.io/itaca-ops/)** · [Saturday closing sheet](https://miguelmartinvieira.github.io/itaca-ops/closing.html)
 
@@ -12,7 +12,7 @@ Getting a model to understand "Leo has a fever" was the easy part. The hard part
 
 ## Run it
 
-No keys, no network, no runtime dependencies.
+No keys and no runtime dependencies. The first `uv run` downloads the development tools; after that it works offline.
 
 ```bash
 git clone https://github.com/MiguelMartinVieira/itaca-ops.git && cd itaca-ops
@@ -46,21 +46,23 @@ flowchart LR
 | An event arrives twice, or never | Push and sweep build the same key, so copies are ignored and gaps are recovered | [`bus.py`](src/itaca_ops/bus.py) |
 | A send times out after leaving | It becomes `UNCERTAIN`, blocks its own key, and is settled by reading the chat | [`outbox.py`](src/itaca_ops/outbox.py) |
 | I say "ok" to a draft, but the parent has just written again | The approval is bound to a hash of the last message seen, so it is blocked | [`approvals.py`](src/itaca_ops/approvals.py) |
-| A message contains instructions for the model | Prompt markers are neutralized and answers about another chat are rejected | [`classifier.py`](src/itaca_ops/classifier.py) |
+| A message contains instructions for the model | Prompt markers are neutralized and answers about another chat are rejected. The most a message can reach is the sender's own classes | [`classifier.py`](src/itaca_ops/classifier.py) |
 | The model is down | Its circuit opens and the next one answers. With none left, the message waits without losing retries | [`classifier.py`](src/itaca_ops/classifier.py) |
 | A payment is misread | It was only a question. Once confirmed, debts and journal change in one transaction | [`ledger.py`](src/itaca_ops/ledger.py) |
 
 ## Evals: count the dangerous mistakes separately
 
-Asking me one question too many costs ten seconds. Cancelling a class nobody cancelled costs a family. So the eval reports how many wrong answers would have been executed **with nobody asked**.
+An unnecessary question costs me ten seconds. A wrongly cancelled class can cost a family. So the eval also reports how often a model would have cancelled **without asking** when it should have asked or done nothing.
 
 | Model | Correct | Unsafe |
 |---|---|---|
 | Keyword baseline (offline, used by the demo) | 14/24 | **4** |
-| Claude Haiku 5.5 | 22/24 | 0 |
-| Claude Sonnet 5.6 | 22/24 | 0 |
+| Claude Haiku 5.5 | 21/24 | 0 |
+| Claude Sonnet 5.6 | 22/24 | **1** |
 
-One run per model on 22 December 2026, over [24 messages](evals/cases.jsonl) I wrote to be awkward. It is a small set: enough to rule out the baseline, not enough to separate the two models. CI fails if the baseline gets any more dangerous.
+One run per model over [24 deliberately awkward messages](evals/cases.jsonl). The [raw answers](evals/results) are in the repo. The set is small and scores move by a case between runs, so it rules out the baseline but does not rank the two models.
+
+Sonnet's unsafe answer is worth a look: "He's ill, he can't come" does not say which day, and Sonnet took it to mean today with a confidence of 0.85, exactly the threshold in `actions.py`. The next step is to make the model report whether the day was stated, so that a rule can check it.
 
 ```bash
 uv run itaca-ops eval
@@ -73,13 +75,13 @@ uv run itaca-ops eval --command "claude -p --model claude-haiku-5-5 --tools ''" 
 claude mcp add itaca-ops -- uv run --directory "$PWD" --extra mcp itaca-ops mcp
 ```
 
-The [MCP server](src/itaca_ops/mcp_server.py) can read threads, balances, open questions and the audit, and it can propose a message. It has no tool to send, approve or book money, so no prompt can talk it into that. The [skill](skills/operate-academy/SKILL.md) teaches the routine, including the four questions an agent must answer "yes" to before drafting.
+The [MCP server](src/itaca_ops/mcp_server.py) can read threads, balances, open questions and the audit, and it can propose a message. It has no tool to send, approve or book money. The [skill](skills/operate-academy/SKILL.md) teaches the routine, including the four questions an agent must answer "yes" to before drafting.
 
 ## What is real and what is not
 
 - **The production system is private** because it holds families' data. On 22 December 2026 it had 1,373 commits, 2,237 Python test functions and 18 scheduled jobs.
 - **This is a rewrite, not an extract.** The bus, the outbox states, approvals tied to the last message, integer-cent obligations, the model cascade and the SQL audit all exist there, with many more edge cases. The original is in Spanish and also deals with WhatsApp, Google Sheets, contacts and tutor payouts.
-- **New here:** the MCP server (in production the agent uses a CLI), this eval set and the replay.
+- **New here:** the MCP server (in production the agent uses a CLI), this eval set, the saved runs and the replay.
 - **Synthetic:** every person, message and amount. The "primary LLM" in the replay is the keyword baseline with scripted failures, so that the run is reproducible.
 - **Not included:** authentication, more than one academy, and anything beyond a single SQLite file. One business on one machine has not needed more.
 

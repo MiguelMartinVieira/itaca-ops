@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     ev = sub.add_parser("eval", help="score a model on the labelled cases")
     ev.add_argument("--model", default="rules", help="'rules' (offline) or a Gemini model name")
     ev.add_argument("--command", help="any CLI that reads the prompt on stdin, e.g. 'claude -p'")
+    ev.add_argument("--save", type=Path, help="write the raw answers to this file")
     ev.add_argument("--cases", type=Path, default=Path("evals/cases.jsonl"))
     mcp = sub.add_parser("mcp", help="serve the state to an agent over stdio")
     mcp.add_argument("--db", type=Path, help="SQLite file (default: the simulated academy)")
@@ -46,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.action == "eval":
         from .evals import main as run_evals
 
-        return run_evals(args.cases, args.model, args.command)
+        return run_evals(args.cases, args.model, args.command, args.save)
     else:
         from .mcp_server import serve
 
